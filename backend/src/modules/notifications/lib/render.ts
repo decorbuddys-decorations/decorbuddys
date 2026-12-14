@@ -28,7 +28,7 @@ export function formatInrPaise(paise: number): string {
 export function formatLoginOtpSms(otp: string, androidAppHash?: string): string {
     const hash = androidAppHash?.trim();
     if (hash && ANDROID_HASH_PATTERN.test(hash)) {
-        return `<#> Your Decoryy code is ${otp}\n${hash}`;
+        return `<#> Your DecorBuddys code is ${otp}\n${hash}`;
     }
-    return `Your Decoryy code is ${otp}. Valid for 5 minutes.`;
+    return `Your DecorBuddys code is ${otp}. Valid for 5 minutes.`;
 }

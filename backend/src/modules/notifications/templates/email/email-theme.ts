@@ -13,7 +13,7 @@ export const EMAIL_THEME = {
     border: "#e7e5e4",
     green: "#047857",
     logoUrl: "https://ik.imagekit.io/aevhlnk0h/decoryy-light.png?updatedAt=1787252402359",
-    brandName: "Decoryy",
+    brandName: "DecorBuddys",
     footerTagline: "Decorations, delivered with care",
 } as const;
 
