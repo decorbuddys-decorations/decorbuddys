@@ -1,38 +1,52 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { hydrateAuth } from "@/module/auth/hydrate";
 import { hydrateLocation } from "@/module/geo/hydrate-location";
 import { CatalogQuerySync } from "@/module/catalog/components/CatalogQuerySync";
 import { useCartStore } from "@/store/cart.store";
 import { Layout } from "@/module/layout/Layout";
-import { BagPage } from "@/module/layout/pages/BagPage";
-import { AccountShell } from "@/module/account/layouts/AccountShell";
-import { BookingsPage } from "@/module/account/pages/BookingsPage";
-import { BookingChatPage } from "@/module/account/pages/BookingChatPage";
-import { ComplaintChatPage } from "@/module/account/pages/ComplaintChatPage";
-import { HelpPage } from "@/module/account/pages/HelpPage";
-import { HelpTopicChatPage } from "@/module/account/pages/HelpTopicChatPage";
-import { BookingDetailPage } from "@/module/account/pages/BookingDetailPage";
-import { ProfilePage } from "@/module/account/pages/ProfilePage";
-import { NotificationsPage } from "@/module/account/pages/NotificationsPage";
-import { AddressesPage } from "@/module/account/pages/AddressesPage";
-import { ReturnsRefundsPage } from "@/module/account/pages/ReturnsRefundsPage";
-import { CheckoutPage } from "@/module/booking/pages/CheckoutPage";
-import { OrderConfirmationPage } from "@/module/booking/pages/OrderConfirmationPage";
-import { CategoryPage } from "@/module/catalog/pages/CategoryPage";
-import { DecorationsPage } from "@/module/catalog/pages/DecorationsPage";
-import { ExplorePage } from "@/module/catalog/pages/ExplorePage";
-import { ProductPage } from "@/module/catalog/pages/ProductPage";
-import { ProductReviewsPage } from "@/module/catalog/pages/ProductReviewsPage";
 import { HomePage } from "@/module/home/pages/HomePage";
-import { ServiceCitiesPage } from "@/module/geo/pages/ServiceCitiesPage";
 import { CustomerAuthGate } from "@/module/auth/components/CustomerAuthGate";
 import { LoginRedirect } from "@/module/layout/pages/LoginRedirect";
-import { CmsPagePage } from "@/module/cms/pages/CmsPagePage";
-import { OffersPage } from "@/module/promotions/pages/OffersPage";
 import { NotFoundPage } from "@/module/layout/pages/NotFoundPage";
 import { NotificationsHost } from "@/module/notifications/components/NotificationsHost";
 import { SocketProvider } from "@/providers/socket-provider";
+
+
+// Pages other than Home load on demand, so the first visit downloads much less JavaScript.
+function lazyPage(load, name) {
+  const Page = lazy(() => load().then((m) => ({ default: m[name] })));
+  return function LazyPage(props) {
+    return (
+      <Suspense fallback={<div className="min-h-[60vh]" aria-busy="true" />}>
+        <Page {...props} />
+      </Suspense>
+    );
+  };
+}
+
+const BagPage = lazyPage(() => import("@/module/layout/pages/BagPage"), "BagPage");
+const AccountShell = lazyPage(() => import("@/module/account/layouts/AccountShell"), "AccountShell");
+const BookingsPage = lazyPage(() => import("@/module/account/pages/BookingsPage"), "BookingsPage");
+const BookingChatPage = lazyPage(() => import("@/module/account/pages/BookingChatPage"), "BookingChatPage");
+const ComplaintChatPage = lazyPage(() => import("@/module/account/pages/ComplaintChatPage"), "ComplaintChatPage");
+const HelpPage = lazyPage(() => import("@/module/account/pages/HelpPage"), "HelpPage");
+const HelpTopicChatPage = lazyPage(() => import("@/module/account/pages/HelpTopicChatPage"), "HelpTopicChatPage");
+const BookingDetailPage = lazyPage(() => import("@/module/account/pages/BookingDetailPage"), "BookingDetailPage");
+const ProfilePage = lazyPage(() => import("@/module/account/pages/ProfilePage"), "ProfilePage");
+const NotificationsPage = lazyPage(() => import("@/module/account/pages/NotificationsPage"), "NotificationsPage");
+const AddressesPage = lazyPage(() => import("@/module/account/pages/AddressesPage"), "AddressesPage");
+const ReturnsRefundsPage = lazyPage(() => import("@/module/account/pages/ReturnsRefundsPage"), "ReturnsRefundsPage");
+const CheckoutPage = lazyPage(() => import("@/module/booking/pages/CheckoutPage"), "CheckoutPage");
+const OrderConfirmationPage = lazyPage(() => import("@/module/booking/pages/OrderConfirmationPage"), "OrderConfirmationPage");
+const CategoryPage = lazyPage(() => import("@/module/catalog/pages/CategoryPage"), "CategoryPage");
+const DecorationsPage = lazyPage(() => import("@/module/catalog/pages/DecorationsPage"), "DecorationsPage");
+const ExplorePage = lazyPage(() => import("@/module/catalog/pages/ExplorePage"), "ExplorePage");
+const ProductPage = lazyPage(() => import("@/module/catalog/pages/ProductPage"), "ProductPage");
+const ProductReviewsPage = lazyPage(() => import("@/module/catalog/pages/ProductReviewsPage"), "ProductReviewsPage");
+const ServiceCitiesPage = lazyPage(() => import("@/module/geo/pages/ServiceCitiesPage"), "ServiceCitiesPage");
+const CmsPagePage = lazyPage(() => import("@/module/cms/pages/CmsPagePage"), "CmsPagePage");
+const OffersPage = lazyPage(() => import("@/module/promotions/pages/OffersPage"), "OffersPage");
 
 export default function App() {
   useEffect(() => {

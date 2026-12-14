@@ -22,7 +22,11 @@ import type { Product, ProductFaq } from "@/modules/catalog/products/product.sch
 import type { CityPrice } from "@/modules/catalog/pricing/city-price.schema.js";
 import type { PublicCity } from "@/modules/geo/cities/city.public.js";
 import type { SiteBrandService } from "@/modules/brand/site-brand.service.js";
-import { appendTrustGallerySlide } from "@/modules/catalog/products/product-trust-gallery.js";
+import {
+    appendTrustGallerySlide,
+    resolveTrustGallerySlide,
+    withTrustGallerySlide,
+} from "@/modules/catalog/products/product-trust-gallery.js";
 import { cacheService } from "@/infrastructure/cache/index.js";
 import {
     CATALOG_CACHE_TTL,
@@ -31,6 +35,7 @@ import {
 import { invalidateProductDetail } from "@/modules/catalog/cache/catalog-cache.invalidation.js";
 import {
     buildPublicInstantBlock,
+    instantBlockFromPolicy,
     type PublicInstantInfo,
 } from "@/modules/catalog/products/product-instant.public.js";
 
@@ -553,13 +558,19 @@ export class ProductService implements IProductService {
             }),
         );
 
+        // Load the shared trust slide and instant policy once, not once per product.
+        const [trustSlide, instantPolicy] = await Promise.all([
+            resolveTrustGallerySlide(this.siteBrand),
+            settingService.getInstantMarketplacePolicy(),
+        ]);
+
         const items: ProductForCity[] = [];
         for (const id of productIds) {
             const row = byId.get(id);
             if (!row) continue;
             const baseImages = this.buildProductImages(imageRowsByProduct.get(id) ?? [], uploadById);
-            const images = await appendTrustGallerySlide(baseImages, this.siteBrand);
-            const instant = await buildPublicInstantBlock(row.product);
+            const images = withTrustGallerySlide(baseImages, trustSlide);
+            const instant = instantBlockFromPolicy(row.product, instantPolicy);
             items.push({
                 ...row.product,
                 pricePaise: row.pricePaise,

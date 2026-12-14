@@ -5,6 +5,7 @@ const CATALOG_PREFIX = `${CACHE_KEY_PREFIX}catalog:`;
 export const CATALOG_CACHE_TTL = {
     categoriesActiveTreeSeconds: 600,
     productDetailSeconds: 300,
+    sectionsPublicSeconds: 180,
 } as const;
 
 export function catalogCategoriesActiveTreeKey(): string {
@@ -21,4 +22,10 @@ export function catalogProductDetailKey(productId: string, cityId: string): stri
 
 export function catalogProductDetailPrefixForProduct(productId: string): string {
     return `${CATALOG_PRODUCT_DETAIL_PREFIX}${productId}:`;
+}
+
+export const CATALOG_SECTIONS_PUBLIC_PREFIX = `${CATALOG_PREFIX}sections-public:`;
+
+export function catalogSectionsPublicKey(cityId: string, pincode?: string): string {
+    return `${CATALOG_SECTIONS_PUBLIC_PREFIX}${cityId}:${pincode?.trim() || "_"}`;
 }

@@ -11,7 +11,15 @@ import {
     DEFAULT_SECTION_BADGE_COLOR,
     parseSectionBadgeColor,
 } from "@/modules/catalog/sections/section-badge-color.js";
-import { invalidateHome } from "@/modules/cms/cache/cms-cache.invalidation.js";
+import { invalidateHome as invalidateCmsHome } from "@/modules/cms/cache/cms-cache.invalidation.js";
+import { cacheService } from "@/infrastructure/cache/index.js";
+import { CATALOG_CACHE_TTL, catalogSectionsPublicKey } from "@/modules/catalog/cache/catalog-cache.keys.js";
+import { invalidatePublicSections } from "@/modules/catalog/cache/catalog-cache.invalidation.js";
+
+/** Section changes affect both the CMS home payload and the cached public sections list. */
+async function invalidateHome(): Promise<void> {
+    await Promise.all([invalidateCmsHome(), invalidatePublicSections()]);
+}
 
 export type CreateSectionInput = {
     name: string;
@@ -201,22 +209,31 @@ export class SectionService implements ISectionService {
     }): Promise<{ city: PublicCity; sections: PublicSection[] }> {
         const resolved = await this.resolvePublicCity(query);
         const cityId = resolved.id;
-        const rows = await this.sections.listActive();
-        const sections: PublicSection[] = [];
-        for (const section of rows) {
-            const { source, items } = await this.resolvePublicSectionItems(section.id, cityId);
-            if (items.length === 0) continue;
-            sections.push({ ...section, source, items });
-        }
-        return { city: resolved, sections };
+        const key = catalogSectionsPublicKey(cityId, query.pincode);
+        return cacheService.getOrSet(key, CATALOG_CACHE_TTL.sectionsPublicSeconds, async () => {
+            const rows = await this.sections.listActive();
+            // Resolve all sections in parallel (previously one after another), keeping their order.
+            const resolvedItems = await Promise.all(
+                rows.map((section) => this.resolvePublicSectionItems(section.id, cityId)),
+            );
+            const sections: PublicSection[] = [];
+            rows.forEach((section, index) => {
+                const { source, items } = resolvedItems[index];
+                if (items.length === 0) return;
+                sections.push({ ...section, source, items });
+            });
+            return { city: resolved, sections };
+        });
     }
 
     private async resolvePublicSectionItems(
         sectionId: string,
         cityId: string,
     ): Promise<{ source: "global" | "city"; items: ProductForCity[] }> {
-        const override = await this.sections.findOverride(sectionId, cityId);
-        const globalMembership = await this.sections.listProducts(sectionId, null);
+        const [override, globalMembership] = await Promise.all([
+            this.sections.findOverride(sectionId, cityId),
+            this.sections.listProducts(sectionId, null),
+        ]);
         const cityMembership = override
             ? await this.sections.listProducts(sectionId, cityId)
             : [];

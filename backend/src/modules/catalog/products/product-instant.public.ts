@@ -20,6 +20,21 @@ export async function buildPublicInstantBlock(
     >,
 ): Promise<PublicInstantInfo | null> {
     const marketplace = await settingService.getInstantMarketplacePolicy();
+    return instantBlockFromPolicy(product, marketplace);
+}
+
+/** Same as buildPublicInstantBlock, using an already-loaded marketplace policy (for list endpoints). */
+export function instantBlockFromPolicy(
+    product: Pick<
+        Product,
+        | "instantEnabled"
+        | "instantShowBadge"
+        | "instantBadgeLabel"
+        | "instantPdpNote"
+        | "instantEtaMinutes"
+    >,
+    marketplace: { enabled: boolean },
+): PublicInstantInfo | null {
     if (!marketplace.enabled || !product.instantEnabled) {
         return null;
     }
