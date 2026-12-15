@@ -54,6 +54,14 @@ function loadMetaConfig(env: EnvLike): MetaConfig {
     };
 }
 
+/** True when WHATSAPP_PROVIDER=meta can actually send this template (it is listed in META_WA_TEMPLATES). */
+export function metaTemplateEnabled(name: string, env: EnvLike = process.env as EnvLike): boolean {
+    return (env.META_WA_TEMPLATES ?? "login_otp,booking_confirmed")
+        .split(",")
+        .map((s: string) => s.trim())
+        .includes(name);
+}
+
 /** "+919876543210" / "9876543210" -> "919876543210" (Meta wants digits with country code). */
 export function toMetaRecipient(phone: string): string {
     const digits = phone.replace(/\D/g, "");

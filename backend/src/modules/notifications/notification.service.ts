@@ -1,5 +1,6 @@
 import { _config } from "@/config/config.js";
 import { isChannelEnabled } from "@/modules/ops/index.js";
+import { metaTemplateEnabled } from "@/infrastructure/whatsapp/provider/meta.provider.js";
 import type { NotificationChannel as OpsChannel } from "@/modules/ops/settings/notification-channels.js";
 import { ApiError } from "@/shared/errors/apiError.js";
 import { getQueues } from "@/infrastructure/queue/bull.connection.js";
@@ -112,7 +113,10 @@ export class NotificationService implements INotificationService {
 
     async canDeliverLoginOtp(): Promise<boolean> {
         const sms = await isChannelEnabled("sms");
-        const whatsapp = await isChannelEnabled("whatsapp");
+        // With the Meta provider, WhatsApp can carry the OTP only once the login_otp template is approved and listed.
+        const metaProvider = (_config.WHATSAPP_PROVIDER || "").toLowerCase() === "meta";
+        const whatsapp =
+            (await isChannelEnabled("whatsapp")) && (!metaProvider || metaTemplateEnabled("login_otp"));
         return sms || whatsapp;
     }
 
