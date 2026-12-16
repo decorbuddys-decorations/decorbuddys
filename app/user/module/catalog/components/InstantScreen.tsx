@@ -5,7 +5,7 @@ import { catalogLocationErrorMessage } from '@/lib/catalog-location';
 import { isBackendCityId } from '@/lib/location-label';
 import { CatalogListingToolbar } from '@/module/catalog/components/CatalogListingToolbar';
 import { CatalogPriceFilterPanel } from '@/module/catalog/components/CatalogPriceFilterPanel';
-import { CatalogProductGridSkeleton } from '@/module/catalog/components/CatalogProductGrid';
+import { CatalogNextPageSkeleton, CatalogProductGridSkeleton } from '@/module/catalog/components/CatalogProductGrid';
 import {
   CATALOG_LISTING_LIMIT,
   useCatalogListingQuery,
@@ -16,13 +16,11 @@ import {
 } from '@/module/catalog/lib/catalog-listing-sort';
 import { CatalogProductCard } from '@/module/catalog/components/CatalogProductCard';
 import { SELECT_LOCATION_HREF } from '@/lib/select-location-route';
-import type { HomeCatalogProduct } from '@/module/home/lib/home-catalog';
 import { useLocationStore } from '@/store/location.store';
 import { type Href, router } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useActiveOrderScrollPaddingBottom } from '@/module/home/hooks/use-tab-active-order-bar';
 import {
-  ActivityIndicator,
   FlatList,
   RefreshControl,
   View,
@@ -40,37 +38,19 @@ export function InstantScreen() {
   const [sort, setSort] = useState<CatalogSortId>(CATALOG_SORT_DEFAULT);
   const [minPriceRupees, setMinPriceRupees] = useState<number | null>(null);
   const [maxPriceRupees, setMaxPriceRupees] = useState<number | null>(null);
-  const [page, setPage] = useState(1);
-  const [accumulated, setAccumulated] = useState<HomeCatalogProduct[]>([]);
   const [priceOpen, setPriceOpen] = useState(false);
   const [pullRefreshing, setPullRefreshing] = useState(false);
-  const endReachedLock = useRef(false);
 
-  const { data, dataUpdatedAt, isLoading, isFetching, isError, error, refetch } =
+
+  const { products: accumulated, total, priceFacet, isLoading, isFetching, isError,
+    refresh, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError, error } =
     useCatalogListingQuery({
     instantOnly: true,
     sort,
     minPriceRupees,
     maxPriceRupees,
-    page,
   });
 
-  useEffect(() => {
-    if (!data) return;
-    if (page === 1) {
-      setAccumulated(data.items);
-    } else {
-      setAccumulated((prev) => {
-        const seen = new Set(prev.map((p) => p.id));
-        const next = data.items.filter((p) => !seen.has(p.id));
-        return next.length ? [...prev, ...next] : prev;
-      });
-    }
-    endReachedLock.current = false;
-  }, [data, page, dataUpdatedAt]);
-
-  const total = data?.total ?? 0;
-  const priceFacet = data?.priceFacet ?? { minPaise: 0, maxPaise: 0 };
   const facetMaxRupees = Math.round(priceFacet.maxPaise / 100);
   const priceRangeReady = priceFacet.maxPaise > 0;
   const priceActive = minPriceRupees != null || maxPriceRupees != null;
@@ -80,39 +60,32 @@ export function InstantScreen() {
     [maxPriceRupees, facetMaxRupees],
   );
 
-  const showInitialSkeleton = hasLocation && page === 1 && isLoading && accumulated.length === 0;
+  const showInitialSkeleton = hasLocation && isLoading && accumulated.length === 0;
   const showEmpty =
     hasLocation && !showInitialSkeleton && !isLoading && accumulated.length === 0 && !isError;
-  const canLoadMore = accumulated.length < total && !isFetching;
+
 
   function onSortChange(next: CatalogSortId) {
     setSort(next);
-    setPage(1);
-    setAccumulated([]);
   }
 
   function onPriceApply(patch: { minRupees: number | null; maxRupees: number | null }) {
     setMinPriceRupees(patch.minRupees);
     setMaxPriceRupees(patch.maxRupees);
-    setPage(1);
-    setAccumulated([]);
   }
 
   const onRefresh = useCallback(async () => {
     setPullRefreshing(true);
-    setPage(1);
     try {
-      await refetch();
+      await refresh();
     } finally {
       setPullRefreshing(false);
     }
-  }, [refetch]);
+  }, [refresh]);
 
-  const onEndReached = useCallback(() => {
-    if (!canLoadMore || endReachedLock.current) return;
-    endReachedLock.current = true;
-    setPage((p) => p + 1);
-  }, [canLoadMore]);
+  function onEndReached() {
+    if (hasNextPage && !isFetching && !isError) void fetchNextPage({ cancelRefetch: false });
+  }
 
   const cityLabel = city?.name?.trim() || 'your city';
 
@@ -137,7 +110,7 @@ export function InstantScreen() {
       <CatalogListingToolbar
         total={total}
         sort={sort}
-        loading={isFetching && page === 1}
+        loading={isLoading}
         onSortChange={onSortChange}
         onPricePress={() => setPriceOpen(true)}
         priceOpen={priceOpen}
@@ -154,7 +127,7 @@ export function InstantScreen() {
         onApply={onPriceApply}
       />
       {showInitialSkeleton ? <CatalogProductGridSkeleton /> : null}
-      {isError ? (
+      {isError && !accumulated.length ? (
         <View className="rounded-2xl border border-destructive/30 bg-destructive/5 px-4 py-6">
           <Text className="text-destructive text-center text-sm font-medium">
             {catalogLocationErrorMessage(error)}
@@ -215,8 +188,10 @@ export function InstantScreen() {
       contentContainerStyle={{ paddingBottom: scrollBottomPadding, gap: 10 }}
       ListHeaderComponent={listHeader}
       ListFooterComponent={
-        isFetching && page > 1 ? (
-          <ActivityIndicator className="py-6" />
+        isFetchNextPageError ? (
+          <Button onPress={() => fetchNextPage({ cancelRefetch: false })}><Text>Retry loading more products</Text></Button>
+        ) : isFetchingNextPage ? (
+          <CatalogNextPageSkeleton />
         ) : accumulated.length >= total && total > CATALOG_LISTING_LIMIT ? (
           <Text className="text-muted-foreground px-5 py-4 text-center text-xs">
             Showing all {total.toLocaleString()} instant setups
@@ -224,7 +199,7 @@ export function InstantScreen() {
         ) : null
       }
       refreshControl={
-        <RefreshControl refreshing={pullRefreshing || (isFetching && page === 1)} onRefresh={() => void onRefresh()} />
+        <RefreshControl refreshing={pullRefreshing || (isLoading)} onRefresh={() => void onRefresh()} />
       }
       onEndReached={onEndReached}
       onEndReachedThreshold={0.4}

@@ -1,4 +1,4 @@
-import { CatalogProductCard } from '@/module/catalog/components/CatalogProductCard';
+import { CatalogProductCard, CatalogProductCardSkeleton } from '@/module/catalog/components/CatalogProductCard';
 import type { HomeCatalogProduct } from '@/module/home/lib/home-catalog';
 import { View } from 'react-native';
 
@@ -37,6 +37,16 @@ export function CatalogProductGridSkeleton() {
           <View className="min-w-0 flex-1 aspect-square rounded-2xl bg-muted" />
         </View>
       ))}
+    </View>
+  );
+}
+
+export function CatalogNextPageSkeleton() {
+  return (
+    <View accessible accessibilityLabel="Loading more products" accessibilityState={{ busy: true }}
+      className="flex-row gap-2.5 px-5 py-2">
+      <View className="flex-1"><CatalogProductCardSkeleton layout="grid" /></View>
+      <View className="flex-1"><CatalogProductCardSkeleton layout="grid" /></View>
     </View>
   );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ArrowRightIcon, SlidersHorizontalIcon } from "lucide-react";
 import { getApiError } from "@/api/api";
@@ -6,7 +6,7 @@ import { listProducts } from "@/api/products.api";
 import { Button } from "@/components/ui/button";
 import { CatalogListingFilterSheet } from "@/module/catalog/components/CatalogListingFilterSheet";
 import { CatalogListingToolbar } from "@/module/catalog/components/CatalogListingToolbar";
-import { CatalogPagination } from "@/module/catalog/components/CatalogPagination";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { CatalogPriceFilter } from "@/module/catalog/components/CatalogPriceFilter";
 import {
   countActiveListingFilters,
@@ -53,7 +53,8 @@ export function CatalogProductGrid({
   const pincode = useLocationStore((s) => s.pincode);
   const setPickerOpen = useLocationStore((s) => s.setPickerOpen);
 
-  const page = Math.max(1, Number(searchParams.get(pageParam)) || 1);
+  const requestedPage = Number(searchParams.get(pageParam));
+  const startPage = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
   const sort = parseCatalogSort(searchParams.get("sort") ?? CATALOG_SORT_DEFAULT);
   const minPriceRupees = parsePriceParam(searchParams.get("minPrice"));
   const maxPriceRupees = parsePriceParam(searchParams.get("maxPrice"));
@@ -82,17 +83,50 @@ export function CatalogProductGrid({
     [listingCategoryIds],
   );
 
-  const listingKey = useMemo(
-    () =>
-      [filterKey, sort, minPriceRupees ?? "", maxPriceRupees ?? "", page].join("|"),
-    [filterKey, sort, minPriceRupees, maxPriceRupees, page],
-  );
+  const params = {
+    pincode: pincode?.code || undefined,
+    cityId: pincode?.code ? undefined : city?.id,
+    categoryIds: listingCategoryIds?.length ? listingCategoryIds : undefined,
+    sort,
+    instant: instantOnly,
+    minPricePaise: minPriceRupees > 0 ? minPriceRupees * 100 : undefined,
+    maxPricePaise: maxPriceRupees != null ? maxPriceRupees * 100 : undefined,
+    limit,
+  };
+  const query = useInfiniteQuery({
+    queryKey: ["catalog-product-grid", params, startPage],
+    enabled: hasLocation,
+    initialPageParam: startPage,
+    queryFn: ({ pageParam: page }) => listProducts({ ...params, page }),
+    getNextPageParam: (last, _pages, page) =>
+      last.items.length >= limit && page * limit < last.total ? page + 1 : undefined,
+  });
+  const { data, fetchNextPage, hasNextPage, isFetching, isError } = query;
+  const sentinel = useRef(null);
+  useEffect(() => {
+    if (!sentinel.current || !hasNextPage || isFetching || isError ||
+        typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+    }, { rootMargin: "300px" });
+    observer.observe(sentinel.current);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetching, isError, fetchNextPage, data]);
 
-  const [status, setStatus] = useState(hasLocation ? "loading" : "need-location");
-  const [error, setError] = useState("");
-  const [items, setItems] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [priceFacet, setPriceFacet] = useState({ minPaise: 0, maxPaise: 0 });
+  const items = useMemo(() => {
+    const products = new Map();
+    for (const page of data?.pages ?? []) {
+      for (const item of page.items) {
+        const product = normalizeProduct(item);
+        if (product) products.set(product.id, product);
+      }
+    }
+    return [...products.values()];
+  }, [data]);
+  const first = data?.pages[0];
+  const total = first?.total ?? 0;
+  const priceFacet = first?.facets?.price ?? { minPaise: 0, maxPaise: 0 };
+  const status = !hasLocation ? "need-location" : first ? "ready" : isError ? "error" : "loading";
   const [priceOpen, setPriceOpen] = useState(false);
   const [filterSheetOpenInternal, setFilterSheetOpenInternal] = useState(false);
   const filterSheetOpen = filterSheetOpenProp ?? filterSheetOpenInternal;
@@ -135,83 +169,9 @@ export function CatalogProductGrid({
     [pageParam, setSearchParams],
   );
 
-  const setPage = useCallback(
-    (nextPage) => {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (nextPage <= 1) next.delete(pageParam);
-          else next.set(pageParam, String(nextPage));
-          return next;
-        },
-        { replace: true },
-      );
-    },
-    [pageParam, setSearchParams],
-  );
-
   useEffect(() => {
-    setPriceFacet({ minPaise: 0, maxPaise: 0 });
     setPriceOpen(false);
   }, [filterKey]);
-
-  useEffect(() => {
-    if (!hasLocation) {
-      setStatus("need-location");
-      setItems([]);
-      setTotal(0);
-      return undefined;
-    }
-
-    let cancelled = false;
-    setStatus("loading");
-    setError("");
-
-    const minPricePaise =
-      minPriceRupees != null && minPriceRupees > 0 ? minPriceRupees * 100 : undefined;
-    const maxPricePaise =
-      maxPriceRupees != null ? maxPriceRupees * 100 : undefined;
-
-    void listProducts({
-      pincode: pincode?.code || undefined,
-      cityId: pincode?.code ? undefined : city?.id,
-      categoryIds: listingCategoryIds?.length ? listingCategoryIds : undefined,
-      sort,
-      minPricePaise,
-      maxPricePaise,
-      page,
-      limit,
-    })
-      .then((data) => {
-        if (cancelled) return;
-        let rows = (data?.items ?? [])
-          .map(normalizeProduct)
-          .filter(Boolean);
-        if (instantOnly) {
-          rows = rows.filter((product) => product.instant?.enabled);
-        }
-        setItems(rows);
-        setTotal(instantOnly ? rows.length : Number(data?.total ?? 0));
-        if (data?.facets?.price) {
-          setPriceFacet({
-            minPaise: Number(data.facets.price.minPaise ?? 0),
-            maxPaise: Number(data.facets.price.maxPaise ?? 0),
-          });
-        }
-        setStatus("ready");
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setError(getApiError(err));
-        setItems([]);
-        setTotal(0);
-        setStatus("error");
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [hasLocation, pincode?.code, city?.id, listingKey, filterKey, sort, minPriceRupees, maxPriceRupees, page, limit, instantOnly]);
 
   const showListingControls = hasLocation && status !== "need-location";
   const listingBusy = status === "loading";
@@ -379,12 +339,13 @@ export function CatalogProductGrid({
       {status === "error" ? (
         <div className="rounded-3xl border border-destructive/30 bg-destructive/5 px-6 py-10 text-center">
           <p className="font-medium text-destructive">
-            {error || "Could not load products"}
+            {getApiError(query.error) || "Could not load products"}
           </p>
+          <Button onClick={() => query.refetch()}>Retry</Button>
         </div>
       ) : null}
 
-      {status === "ready" && items.length === 0 ? (
+      {status === "ready" && !hasNextPage && items.length === 0 ? (
         <div className="rounded-3xl border border-dashed border-border px-6 py-16 text-center">
           <p className="font-heading text-lg font-semibold">{emptyTitle}</p>
           <p className="mt-2 text-sm text-muted-foreground">{emptyDescription}</p>
@@ -398,14 +359,29 @@ export function CatalogProductGrid({
               <HomeProductCardRail key={product.id} product={product} />
             ))}
           </div>
-          <CatalogPagination
-            page={page}
-            limit={limit}
-            total={total}
-            onPageChange={setPage}
-          />
         </div>
       ) : null}
+      {hasLocation && hasNextPage && (
+        <div ref={sentinel} className="py-2 text-center">
+          {query.isFetchingNextPage && (
+            <div role="status">
+              <span className="sr-only">Loading more products</span>
+              <div aria-hidden="true" className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:gap-3 lg:grid-cols-5 motion-reduce:[&_[data-slot=skeleton]]:animate-none">
+                {Array.from({ length: 5 }, (_, index) => (
+                  <div key={index} className={index < 2 ? "" : index === 2 ? "hidden sm:block" : "hidden lg:block"}>
+                    <HomeProductCardRailSkeleton />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          <Button variant="outline" disabled={isFetching}
+            className={query.isFetchingNextPage ? "sr-only" : undefined}
+            onClick={() => fetchNextPage({ cancelRefetch: false })}>
+            {query.isFetchNextPageError ? "Retry loading more products" : isFetching ? "Loading..." : "Load more"}
+          </Button>
+        </div>
+      )}
     </section>
   );
 }

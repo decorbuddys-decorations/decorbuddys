@@ -33,7 +33,6 @@ export const queryKeys = {
     sort: string,
     minPriceRupees: number | null,
     maxPriceRupees: number | null,
-    page: number,
     limit: number,
     instantOnly = false,
   ) =>
@@ -46,7 +45,7 @@ export const queryKeys = {
       sort,
       minPriceRupees ?? '_',
       maxPriceRupees ?? '_',
-      page,
+      'infinite',
       limit,
     ] as const,
   cities: () => ['geo', 'cities'] as const,

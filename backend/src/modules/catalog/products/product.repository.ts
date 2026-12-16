@@ -112,14 +112,14 @@ function sellPriceSql() {
 function orderByForPublicSort(sort: PublicProductSort = "popularity") {
     switch (sort) {
         case "new":
-            return [desc(products.createdAt), asc(products.name)];
+            return [desc(products.createdAt), asc(products.name), asc(products.id)];
         case "price_asc":
-            return [asc(sellPriceSql()), asc(products.name)];
+            return [asc(sellPriceSql()), asc(products.name), asc(products.id)];
         case "price_desc":
-            return [desc(sellPriceSql()), asc(products.name)];
+            return [desc(sellPriceSql()), asc(products.name), asc(products.id)];
         case "popularity":
         default:
-            return [desc(products.reviewCount), desc(products.ratingAvg), asc(products.name)];
+            return [desc(products.reviewCount), desc(products.ratingAvg), asc(products.name), asc(products.id)];
     }
 }
 

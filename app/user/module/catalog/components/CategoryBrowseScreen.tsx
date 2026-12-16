@@ -40,7 +40,6 @@ export function CategoryBrowseScreen() {
     isRefetching: categoriesRefetching,
     refetch: refetchCategories,
   } = useHomeCategories();
-  const [productRefreshNonce, setProductRefreshNonce] = useState(0);
   const [pullRefreshing, setPullRefreshing] = useState(false);
   const parents = useMemo(
     () => filterCategoriesForDisplay(rawParents),
@@ -111,13 +110,10 @@ export function CategoryBrowseScreen() {
     setPullRefreshing(true);
     try {
       await refetchCategories();
-      if (showProductSection) {
-        setProductRefreshNonce((n) => n + 1);
-      }
     } finally {
       setPullRefreshing(false);
     }
-  }, [refetchCategories, showProductSection]);
+  }, [refetchCategories]);
 
   const refreshing = pullRefreshing || categoriesRefetching;
 
@@ -137,27 +133,7 @@ export function CategoryBrowseScreen() {
     router.navigate('/(app)/' as Href);
   }, [childSlugParam, parentSlugParam, selectedParent]);
 
-  return (
-    <View className="flex-1">
-      <TabScreenTitle
-        title={screenTitle}
-        showBack
-        onBack={onHeaderBack}
-        backAccessibilityLabel={
-          childSlugParam
-            ? 'Back to category'
-            : parentSlugParam
-              ? 'Back to all categories'
-              : 'Back to home'
-        }
-      />
-    <SmoothScrollView
-      className="flex-1"
-      contentContainerClassName="gap-5 pt-3"
-      contentContainerStyle={{ paddingBottom: scrollBottomPadding }}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
-      }>
+  const header = (
     <View className="gap-5">
 
       {isPending && parents.length === 0 ? (
@@ -211,15 +187,40 @@ export function CategoryBrowseScreen() {
               onSelectChild={onSelectSubcategory}
             />
           ) : null}
-          <CategoryProductListing
-            categoryIds={productCategoryIds}
-            sectionTitle="All packages"
-            refreshNonce={productRefreshNonce}
-          />
         </>
       ) : null}
     </View>
+  );
+
+  return (
+    <View className="flex-1">
+      <TabScreenTitle
+        title={screenTitle}
+        showBack
+        onBack={onHeaderBack}
+        backAccessibilityLabel={
+          childSlugParam
+            ? 'Back to category'
+            : parentSlugParam
+              ? 'Back to all categories'
+              : 'Back to home'
+        }
+      />
+    {showProductSection ? (
+      <CategoryProductListing categoryIds={productCategoryIds} header={header}
+        paddingBottom={scrollBottomPadding} refreshCategories={refetchCategories} />
+    ) : (
+    <SmoothScrollView
+      className="flex-1"
+      contentContainerClassName="gap-5 pt-3"
+      contentContainerStyle={{ paddingBottom: scrollBottomPadding }}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={() => void onRefresh()} />
+      }>
+      {header}
+
     </SmoothScrollView>
+    )}
     </View>
   );
 }

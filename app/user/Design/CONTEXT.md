@@ -20,6 +20,7 @@ Living brief for the customer mobile app (`app/user`). Update this file when eac
 |-------|--------|
 | Name | Profile preferences — appearance (light default) |
 | Status | shipped — Profile → Appearance (light/dark, SecureStore); `ThemeBootstrap` ignores system dark until user picks dark |
+| Catalog | Virtualized two-column product browsing with automatic pagination |
 | Home UI | Browse feed without city + compact “Please select city” banner; auto city sheet; CMS/discovery rails match web View all + badge colors |
 | Bag / checkout | No My bag screen — bag icon / add-to-bag → `/(app)/checkout` (Confirm booking → Payment); offers + address sub-routes |
 | APIs | Cart, coupons, orders (create/cancel/resume, `GET /orders?bucket&page`, `GET /orders/:id`), `POST /payments/verify`; Cashfree UPI Intent Android |
@@ -29,6 +30,8 @@ Living brief for the customer mobile app (`app/user`). Update this file when eac
 | Bottom nav | Home → Category → **Explore** → Instant → Profile; Instant tab orange (`INSTANT_TAB_HEX`); other tabs yellow primary |
 
 ## Module map
+
+Catalog listing pages share the infinite query in `module/catalog/hooks/use-catalog-listing-query.ts`.
 
 | Path | Owns |
 |------|------|
@@ -70,6 +73,8 @@ Living brief for the customer mobile app (`app/user`). Update this file when eac
 ## Screen inventory
 
 ### Done
+
+Explore, Category product listings, and Instant load subsequent pages on scroll.
 
 - [x] Onboarding: welcome → login hub (Google / phone) → sign-in → verify OTP
 - [x] Login hub Google — native sign-in, backend session; mock Google removed
@@ -119,6 +124,8 @@ Living brief for the customer mobile app (`app/user`). Update this file when eac
 - Token refresh on 401, sockets, Ola map
 
 ## History (newest first)
+
+2026-12-08 — Catalog lists append paginated results as customers scroll.
 
 ```text
 2026-10-03 — Checkout address picker — Confirm booking Change opens bottom sheet to select saved address (`CheckoutAddressPickerSheet`)

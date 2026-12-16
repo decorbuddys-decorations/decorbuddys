@@ -1,4 +1,4 @@
-import { SmoothScrollView, TabScreenTitle } from '@/components/shell';
+import { TabScreenTitle } from '@/components/shell';
 import { CategoryProductListing } from '@/module/catalog/components/CategoryProductListing';
 import { ExploreCategoryRail } from '@/module/catalog/components/ExploreCategoryRail';
 import {
@@ -8,9 +8,9 @@ import {
 import { useHomeCategories } from '@/module/home/hooks/use-home-categories';
 import { filterCategoriesForDisplay, type HomeCategory } from '@/module/home/lib/home-catalog';
 import { type Href, router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useActiveOrderScrollPaddingBottom } from '@/module/home/hooks/use-tab-active-order-bar';
-import { ActivityIndicator, RefreshControl, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
 const TAB_SCROLL_BASE_BOTTOM = 112;
 
@@ -24,7 +24,6 @@ export function ExploreScreen() {
   const {
     categories: rawCategories,
     isPending,
-    isRefetching,
     refetch,
   } = useHomeCategories();
 
@@ -42,9 +41,6 @@ export function ExploreScreen() {
 
   const showAllProducts = appliedCategoryIds.length === 0;
 
-  const [productRefreshNonce, setProductRefreshNonce] = useState(0);
-  const [pullRefreshing, setPullRefreshing] = useState(false);
-
   const onSelectAll = useCallback(() => {
     router.setParams({ categoryId: '', categoryIds: '' });
   }, []);
@@ -52,18 +48,6 @@ export function ExploreScreen() {
   const onSelectCategory = useCallback((category: HomeCategory) => {
     router.setParams({ categoryId: category.id, categoryIds: '' });
   }, []);
-
-  const onRefresh = useCallback(async () => {
-    setPullRefreshing(true);
-    try {
-      await refetch();
-      setProductRefreshNonce((n) => n + 1);
-    } finally {
-      setPullRefreshing(false);
-    }
-  }, [refetch]);
-
-  const refreshing = pullRefreshing || isRefetching;
 
   const onHeaderBack = useCallback(() => {
     if (appliedCategoryIds.length > 0) {
@@ -84,12 +68,15 @@ export function ExploreScreen() {
           appliedCategoryIds.length > 0 ? 'Clear category filter' : 'Back to home'
         }
       />
-      <SmoothScrollView
-        className="flex-1"
-        contentContainerClassName="gap-3 pt-3"
-        contentContainerStyle={{ paddingBottom: scrollBottomPadding }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}>
-        {isPending && categories.length === 0 ? (
+        <CategoryProductListing
+          categoryIds={productCategoryIds ?? []}
+          showAllProducts={showAllProducts}
+          sectionTitle=""
+          emptyTitle="No packages yet"
+          emptyDescription="Try clearing filters or pick another category."
+          paddingBottom={scrollBottomPadding}
+          refreshCategories={refetch}
+          header={isPending && categories.length === 0 ? (
           <ActivityIndicator className="py-6" />
         ) : (
           <ExploreCategoryRail
@@ -99,15 +86,7 @@ export function ExploreScreen() {
             onSelectCategory={onSelectCategory}
           />
         )}
-        <CategoryProductListing
-          categoryIds={productCategoryIds ?? []}
-          showAllProducts={showAllProducts}
-          sectionTitle=""
-          emptyTitle="No packages yet"
-          emptyDescription="Try clearing filters or pick another category."
-          refreshNonce={productRefreshNonce}
         />
-      </SmoothScrollView>
     </View>
   );
 }

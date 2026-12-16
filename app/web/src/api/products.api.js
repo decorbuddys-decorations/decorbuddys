@@ -6,6 +6,7 @@ export function listProducts({
   categoryIds,
   minPricePaise,
   maxPricePaise,
+  instant,
   sort,
   q,
   page = 1,
@@ -20,6 +21,7 @@ export function listProducts({
   if (categoryIds?.length) params.categoryIds = categoryIds.join(",");
   if (minPricePaise != null) params.minPricePaise = minPricePaise;
   if (maxPricePaise != null) params.maxPricePaise = maxPricePaise;
+  if (instant) params.instant = "1";
   if (sort) params.sort = sort;
   if (q?.trim()) params.q = q.trim();
   return api.get("/catalog/products", { params }).then(unwrap);
